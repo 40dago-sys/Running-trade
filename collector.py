@@ -1,5 +1,6 @@
 import asyncio
 import datetime
+import inspect
 import json
 import os
 import signal
@@ -88,6 +89,20 @@ def flush_batch(ws, buffer: list[list], seen_keys: set[str]):
     print(f"[FLUSH] Appended {len(unique_rows)} clean rows to Google Sheets.", flush=True)
 
 
+def connect_ws(api_key: str):
+    headers = {"X-API-Key": api_key}
+    params = inspect.signature(websockets.connect).parameters
+    kwargs = {
+        "ping_interval": 20,
+        "ping_timeout": 20,
+    }
+    if "additional_headers" in params:
+        kwargs["additional_headers"] = headers
+    elif "extra_headers" in params:
+        kwargs["extra_headers"] = headers
+    return websockets.connect(WS_URL, **kwargs)
+
+
 async def run_collector():
     cfg = load_config("config.json")
     api_key = os.environ.get("ARJUM_API_KEY", "").strip()
@@ -135,12 +150,7 @@ async def run_collector():
     attempt = 0
     while not stop_requested and datetime.datetime.now(WIB) < hard_stop_dt:
         try:
-            async with websockets.connect(
-                WS_URL,
-                additional_headers={"X-API-Key": api_key},
-                ping_interval=20,
-                ping_timeout=20,
-            ) as ws_conn:
+            async with connect_ws(api_key) as ws_conn:
                 attempt = 0
                 print("[WS] Connected to running-trade stream.", flush=True)
                 await ws_conn.send(json.dumps(filter_msg))
