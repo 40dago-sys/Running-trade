@@ -1,26 +1,25 @@
 {
-  "filter": {
-    "action": null,
-    "codes": null,
-    "min_lot": null,
-    "min_value": 10000000
-  },
-  "market_hours_wib": {
-    "mon_thu_start": "09:00:00",
-    "mon_thu_end": "12:00:00",
-    "fri_start": "15:00:00",
-    "fri_end": "15:20:00",
-    "shutdown_buffer_minutes": 1
-  },
-  },
-  "idx_holidays_yyyy_mm_dd": [],
-  "output": {
-    "spreadsheet_id": "1A7jrFAae5GF_uD-Hc86aIoIj83AWREnqsJA0MqpP9sk",
-    "sheet_tab_prefix": "RT_S1",
-    "batch_flush_seconds": 20,
-    "max_batch_rows": 250
-  },
-  "reconnect": {
-    "backoff_schedule_seconds": [2, 5, 10, 30]
-  }
+"filter": {
+"action": null,
+"codes": null,
+"min_lot": null,
+"min_value": 10000000
+},
+"market_hours_wib": {
+"mon_thu_start": "09:00:00",
+"mon_thu_end": "12:00:00",
+"fri_start": "15:00:00",
+"fri_end": "15:25:00",
+"shutdown_buffer_minutes": 2
+},
+"idx_holidays_yyyy_mm_dd": [],
+"output": {
+"spreadsheet_id": "1A7jrFAae5GF_uD-Hc86aIoIj83AWREnqsJA0MqpP9sk",
+"sheet_tab_prefix": "RT_S1",
+"batch_flush_seconds": 20,
+"max_batch_rows": 250
+},
+"reconnect": {
+"backoff_schedule_seconds": [2, 5, 10, 30]
+}
 }
