@@ -8,9 +8,10 @@
   "market_hours_wib": {
     "mon_thu_start": "09:00:00",
     "mon_thu_end": "12:00:00",
-    "fri_start": "09:00:00",
-    "fri_end": "11:30:00",
-    "shutdown_buffer_minutes": 3
+    "fri_start": "15:00:00",
+    "fri_end": "15:20:00",
+    "shutdown_buffer_minutes": 1
+  },
   },
   "idx_holidays_yyyy_mm_dd": [],
   "output": {
