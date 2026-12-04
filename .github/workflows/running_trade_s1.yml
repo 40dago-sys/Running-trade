@@ -2,7 +2,7 @@ name: IDX Running Trade Session 1
 
 on:
   schedule:
-    - cron: "45 1 * * 1-5" # 08:45 WIB Mon-Fri (01:45 UTC)
+    - cron: "35 1 * * 1-5" # 08:35 WIB Mon-Fri (01:35 UTC)
   workflow_dispatch: {}
 
 permissions:
@@ -15,7 +15,7 @@ concurrency:
 jobs:
   collect-s1:
     runs-on: ubuntu-latest
-    timeout-minutes: 210
+    timeout-minutes: 230
 
     steps:
       - name: Checkout repository
