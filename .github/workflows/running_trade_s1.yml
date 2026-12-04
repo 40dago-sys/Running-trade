@@ -1,0 +1,37 @@
+name: IDX Running Trade Session 1
+
+on:
+  schedule:
+    - cron: "45 1 * * 1-5" # 08:45 WIB Mon-Fri (01:45 UTC)
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: running-trade-session-1
+  cancel-in-progress: true
+
+jobs:
+  collect-s1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 210
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run WebSocket collector for Session 1
+        env:
+          ARJUM_API_KEY: ${{ secrets.ARJUM_API_KEY }}
+          GCP_SERVICE_ACCOUNT_JSON: ${{ secrets.GCP_SERVICE_ACCOUNT_JSON }}
+        run: python collector.py
