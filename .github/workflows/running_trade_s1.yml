@@ -1,8 +1,6 @@
 name: IDX Running Trade Session 1
 
 on:
-  schedule:
-    - cron: "35 1 * * 1-5" # 08:35 WIB Mon-Fri (01:35 UTC)
   workflow_dispatch: {}
 
 permissions:
