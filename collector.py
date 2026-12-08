@@ -24,7 +24,9 @@ def load_config(path: str = "config.json") -> dict:
         return json.load(f)
 
 
-def get_session_window_wib(now_wib: datetime.datetime, cfg: dict) -> tuple[datetime.time, datetime.time] | None:
+def get_session_window_wib(
+    now_wib: datetime.datetime, cfg: dict
+) -> tuple[str, datetime.time, datetime.time] | None:
     date_str = now_wib.strftime("%Y-%m-%d")
     holidays = set(cfg.get("idx_holidays_yyyy_mm_dd", []))
     weekday = now_wib.weekday()  # 0=Mon .. 4=Fri, 5=Sat, 6=Sun
@@ -33,14 +35,15 @@ def get_session_window_wib(now_wib: datetime.datetime, cfg: dict) -> tuple[datet
         return None
 
     mh = cfg["market_hours_wib"]
-    if weekday == 4:  # Friday
-        start_t = datetime.time.fromisoformat(mh["fri_start"])
-        end_t = datetime.time.fromisoformat(mh["fri_end"])
-    else:  # Mon-Thu
-        start_t = datetime.time.fromisoformat(mh["mon_thu_start"])
-        end_t = datetime.time.fromisoformat(mh["mon_thu_end"])
+    is_session_1 = now_wib.time() < datetime.time(12, 30)
+    session_label = "S1" if is_session_1 else "S2"
+    prefix = "s1" if is_session_1 else "s2"
+    day_key = "fri" if weekday == 4 else "mon_thu"
 
-    return start_t, end_t
+    start_t = datetime.time.fromisoformat(mh[f"{prefix}_{day_key}_start"])
+    end_t = datetime.time.fromisoformat(mh[f"{prefix}_{day_key}_end"])
+
+    return session_label, start_t, end_t
 
 
 def get_sheets_worksheet(cfg: dict, trade_date_str: str):
@@ -115,10 +118,15 @@ async def run_collector():
         print(f"[SKIP] Non-trading day or IDX holiday: {now_init.strftime('%Y-%m-%d')}", flush=True)
         return
 
-    start_time, end_time = window
+    session_label, start_time, end_time = window
     buffer_min = int(cfg["market_hours_wib"].get("shutdown_buffer_minutes", 3))
     hard_stop_dt = datetime.datetime.combine(now_init.date(), end_time, tzinfo=WIB) + datetime.timedelta(
         minutes=buffer_min
+    )
+    print(
+        f"[INIT] Session {session_label} | Window: {start_time.strftime('%H:%M:%S')}-{end_time.strftime('%H:%M:%S')} WIB "
+        f"| Hard stop: {hard_stop_dt.strftime('%H:%M:%S')} WIB",
+        flush=True,
     )
 
     ws = get_sheets_worksheet(cfg, now_init.strftime("%Y-%m-%d"))
@@ -222,7 +230,7 @@ async def run_collector():
         await asyncio.sleep(delay)
 
     flush_batch(ws, row_buffer, seen_keys)
-    print("[DONE] Session 1 collector finished cleanly.", flush=True)
+    print(f"[DONE] Session {session_label} collector finished cleanly.", flush=True)
 
 
 if __name__ == "__main__":
