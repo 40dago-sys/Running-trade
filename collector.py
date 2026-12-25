@@ -159,4 +159,86 @@ async def run_collector():
         "action": cfg["filter"].get("action"),
         "codes": cfg["filter"].get("codes"),
         "min_lot": cfg["filter"].get("min_lot"),
-        "min_value
+        "min_value": cfg["filter"].get("min_value"),
+    }
+
+    attempt = 0
+    while not stop_requested and datetime.datetime.now(WIB) < hard_stop_dt:
+        try:
+            async with connect_ws(api_key) as ws_conn:
+                attempt = 0
+                print("[WS] Connected to running-trade stream.", flush=True)
+                await ws_conn.send(json.dumps(filter_msg))
+
+                while not stop_requested and datetime.datetime.now(WIB) < hard_stop_dt:
+                    if row_buffer and (
+                        len(row_buffer) >= max_batch_rows or (time.monotonic() - last_flush) >= flush_seconds
+                    ):
+                        flush_batch(ws, row_buffer, seen_keys)
+                        last_flush = time.monotonic()
+
+                    try:
+                        raw = await asyncio.wait_for(ws_conn.recv(), timeout=1.0)
+                    except asyncio.TimeoutError:
+                        continue
+
+                    msg = json.loads(raw)
+                    msg_type = msg.get("type")
+
+                    if msg_type == "filter_applied":
+                        print(f"[FILTER_APPLIED] matched={msg.get('matched')}", flush=True)
+                    elif msg_type == "filter_error":
+                        print(f"[FILTER_ERROR] {msg.get('message')}", flush=True)
+                    elif msg_type == "trade":
+                        d = msg.get("data") or {}
+                        trade_time_str = str(d.get("a") or "")
+                        try:
+                            t_obj = datetime.time.fromisoformat(trade_time_str)
+                        except ValueError:
+                            continue
+
+                        if not (start_time <= t_obj <= end_time):
+                            continue
+
+                        val = d.get("v")
+                        min_val = cfg["filter"].get("min_value")
+                        if min_val is not None and (val is None or float(val) < float(min_val)):
+                            continue
+
+                        trade_date = datetime.datetime.now(WIB).strftime("%Y-%m-%d")
+                        row = [
+                            trade_date,
+                            trade_time_str,
+                            sanitize_ticker(d.get("t")),
+                            str(d.get("c") or ""),
+                            int(d["p"]) if d.get("p") is not None else 0,
+                            int(d["l"]) if d.get("l") is not None else 0,
+                            int(d["v"]) if d.get("v") is not None else 0,
+                            float(d["pc"]) if d.get("pc") is not None else 0.0,
+                            str(d.get("tn") or ""),
+                        ]
+                        row_buffer.append(row)
+
+        except websockets.exceptions.ConnectionClosed as exc:
+            code = getattr(exc, "code", None)
+            print(f"[WS_CLOSED] code={code} reason={exc}", flush=True)
+            if code in (4401, 4403, 4408):
+                print("[STOP] Non-recoverable/takeover close code received.", flush=True)
+                break
+        except Exception as exc:
+            print(f"[WS_ERROR] {exc}", flush=True)
+
+        if stop_requested or datetime.datetime.now(WIB) >= hard_stop_dt:
+            break
+
+        delay = backoff_list[min(attempt, len(backoff_list) - 1)]
+        attempt += 1
+        print(f"[RECONNECT] Sleeping {delay}s before retry #{attempt}...", flush=True)
+        await asyncio.sleep(delay)
+
+    flush_batch(ws, row_buffer, seen_keys)
+    print(f"[DONE] Session {session_label} collector finished cleanly.", flush=True)
+
+
+if __name__ == "__main__":
+    asyncio.run(run_collector())
